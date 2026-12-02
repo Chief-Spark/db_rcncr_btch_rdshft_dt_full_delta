@@ -1,6 +1,32 @@
 # Fase 1 -- Diseno. ADELANTAR el filtro de bloqueo materializando la base
 
-**ESTADO: PROPUESTA. NO ESTA APLICADA AL PAQUETE.**
+**ESTADO (2026-12-02): APLICADA AL PAQUETE Y VERDE EN EL BANCO. Y SU TITULO ES
+FALSO: NO "ADELANTA EL FILTRO", MATERIALIZA LA BASE.**
+
+*Este archivo decia "PROPUESTA. NO ESTA APLICADA AL PAQUETE", y lleva aplicada
+desde los commits `337dfe8` / `de38fe1` (pgm), `6128108` (strct), `dc99a18`
+(pgm) y `3812b37` (dt). Se deja el cuerpo tal cual como registro del diseno,
+pero hay que leerlo con las dos correcciones de abajo.*
+
+**LA PREMISA DE VOLUMEN ERA FALSA POR 3,2x.** El diseno asumia que el filtro de
+bloqueo se llevaba ~74% y que la base pasaria de 1.686 M a ~440 M. Medido en
+PDN el 2026-12-01 sobre `v_xpm_contacto_direccion`: caen **275.841.326**
+(16,36%) y **entran 1.410.450.307 (83,64%)**. El 73,9% de DEV en el que se
+apoyaba estaba medido sobre OTRA relacion --
+`v_xpm_relacion_persona_ubicacion`, 299.575 filas --, y comparar el reparto de
+una relacion con el de otra es la misma clase de error que copiar el conteo del
+dominio vecino.
+
+**LO QUE SOBREVIVE ENTERO, Y ES LO QUE DE VERDAD IMPORTABA:** la Fase 1 mata
+las CUATRO relecturas de `xpm_location_val_contactinformations` dentro de una
+sola sentencia y la de `xpm_counterparties` que R1 y R2 agregaban por separado.
+Eso no depende del reparto. Lo que NO hace es meter la cadena en una ventana:
+una sola pasada sobre esa vista costo **83 minutos** en PDN (M1, de 21:21:57Z a
+22:45:07Z), que es el suelo del CTAS de la base.
+
+**Detalle de la medicion y de lo que invalida: la seccion de la Fase 1 en los
+tres `CLAUDE.md`.** El desmontaje de los monolitos R1/R2 es la Fase 3, hecha el
+mismo dia.
 
 **Reemplaza la version anterior de este archivo**, que proponia optimizar el
 JOIN que calcula `bloqueado` (hash de dos BIGINT) y el mapa de ciudad. Eso

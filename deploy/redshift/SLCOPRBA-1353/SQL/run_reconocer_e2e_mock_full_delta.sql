@@ -126,6 +126,10 @@ DROP TABLE IF EXISTS bdm_tempo.stg_mock_base_contacto;
 DROP TABLE IF EXISTS bdm_tempo.stg_mock_ubic_bloqueada;
 DROP TABLE IF EXISTS bdm_tempo.stg_mock_reporte_conteo;
 DROP TABLE IF EXISTS bdm_tempo.stg_mock_base_contacto_ctl;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_unif_ubic;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_unif_dirf;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_regla1_driver;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_regla2_driver;
 
 -- Tableros de certificacion
 TRUNCATE TABLE bdm_datos.cert_resultado;
