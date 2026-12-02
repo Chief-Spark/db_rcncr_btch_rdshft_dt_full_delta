@@ -115,6 +115,10 @@ cmd_init() {
   sql "$BD" "ALTER DATABASE $BD SET search_path = \"\$user\", public, rs;"
   sql "$BD" "ALTER DATABASE $BD SET plan_cache_mode = force_custom_plan;"
   "${PSQL[@]}" -d "$BD" -v ON_ERROR_STOP=1 -f "$BANCO/shims.sql" || exit 1
+  # Fase 1: las dos tablas base vacias, que el paquete no declara y las vistas
+  # de insumo SI referencian. En Redshift no hace falta (WITH NO SCHEMA
+  # BINDING); aqui si. El propio archivo explica por que.
+  "${PSQL[@]}" -d "$BD" -v ON_ERROR_STOP=1 -f "$BANCO/fase1_base_contacto.sql" || exit 1
   # EL STUB TIENE QUE CUBRIR TODO ARCHIVO QUE LEA EL DATASHARE, no solo los
   # dos primeros. El 04 se anadio el 2026-10-21, cuando v_xpm_cuenta dejo de
   # ser un stub de cero filas y paso a leer xpm_bestaccounts y su tabla de
@@ -320,7 +324,7 @@ cmd_fase() {
 # transpila.py NO se refleja en los procedimientos ya creados: siguen con el
 # cuerpo viejo dentro de la base. Costo 20 minutos aprenderlo con
 # DATE_PART(year, x), asi que ahora el banco avisa.
-huella() { md5sum "$BANCO/transpila.py" "$BANCO/shims.sql" 2>/dev/null | md5sum | cut -c1-12; }
+huella() { md5sum "$BANCO/transpila.py" "$BANCO/shims.sql" "$BANCO/fase1_base_contacto.sql" 2>/dev/null | md5sum | cut -c1-12; }
 
 cmd_foto() { sql postgres "DROP DATABASE IF EXISTS foto_$1;" >/dev/null 2>&1
              sql postgres "CREATE DATABASE foto_$1 TEMPLATE $BD;" || return 1

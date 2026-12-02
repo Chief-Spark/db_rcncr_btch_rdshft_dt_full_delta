@@ -322,6 +322,28 @@ SIMPLES = [
      lambda mm: ('DO $t11$ BEGIN DROP VIEW IF EXISTS %s; '
                  'EXCEPTION WHEN dependent_objects_still_exist THEN NULL; END $t11$;'
                  % mm.group(1))),
+    # T12/T13. LA HERMANA DE T11, PARA LAS TABLAS. La Fase 1 materializa
+    # bdm_tempo.stg_base_contacto (y su espejo mock) con DROP + CTAS dentro de
+    # sp_preparar_base_contacto_*, y las tres vistas de insumo la LEEN. En
+    # Redshift eso no choca: las vistas son WITH NO SCHEMA BINDING, no se
+    # registra dependencia y el DROP pasa -- es justamente para esto que esa
+    # clausula existe, y el repo se apoya en ella en todo el paquete. En
+    # Postgres la dependencia SI se registra y el DROP aborta con
+    #     cannot drop table bdm_tempo.stg_base_contacto because other objects
+    #     depend on it
+    # que es un fallo del MOTOR LOCAL, no del paquete. Un CASCADE aqui seria
+    # peor que el error: borraria las tres vistas y nadie las recrea en la
+    # fase dt.
+    # El equivalente de lo que hace Redshift es reemplazar el contenido en
+    # sitio, asi que el par DROP+CTAS se vuelve TRUNCATE+INSERT. Las dos
+    # reglas van en pareja y DESPUES de T3/T4, que ya dejaron en blanco el
+    # DISTSTYLE y las dos llaves. Solo tocan esos dos nombres: el DROP de
+    # stg_ubic_bloqueada y stg_reporte_conteo no tiene dependientes y funciona
+    # tal cual. Es compensacion del motor: el repo no cambia.
+    ('T12-droptable', r'\bDROP\s+TABLE\s+IF\s+EXISTS\s+(bdm_tempo\.stg_(?:mock_)?base_contacto)\s*;',
+     lambda mm: 'TRUNCATE TABLE %s;' % mm.group(1)),
+    ('T13-ctas',      r'\bCREATE\s+TABLE\s+(bdm_tempo\.stg_(?:mock_)?base_contacto)(\s+)AS(\s+)',
+     lambda mm: 'INSERT INTO %s%s  %s' % (mm.group(1), mm.group(2), mm.group(3))),
 ]
 
 

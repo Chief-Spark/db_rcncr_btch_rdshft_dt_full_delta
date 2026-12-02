@@ -147,6 +147,34 @@ TRUNCATE TABLE bdm_tempo.stg_nov_acteco_etapa_1_mock;
 TRUNCATE TABLE bdm_tempo.stg_nov_ubiagr_etapa_final_mock;
 
 -- ------------------------------------------------------------
+-- Fase 1 (incidente de PDN, query 2847210): la foto de la base del mock y sus
+-- dos derivadas, mas su tabla de control. Las construye
+-- bdm_datos.sp_preparar_base_contacto_mock, que llaman los orquestadores al
+-- abrir la corrida, y entran aqui por la regla de siempre: lo que una corrida
+-- escribe, el reset lo borra, y una tabla de control nueva entra en el mismo
+-- commit que su DDL.
+--
+-- VAN CON DROP Y NO CON TRUNCATE, Y NO ES ESTILO. Estas cuatro no estan
+-- declaradas en strct -- se quedaron fuera del paquete a proposito, para no
+-- cruzar el tope de 1.200 celdas del snapshot DDL, que hoy va por 1.157 --, de
+-- modo que NO EXISTEN hasta que el SP corre por primera vez. Un TRUNCATE
+-- contra una tabla que no existe es un [REDSHIFT:112] y tumbaria el build en
+-- cualquier ambiente limpio, que es justo donde nadie lo prueba. El SP las
+-- crea con CREATE TABLE (las tres de datos) y con CREATE TABLE IF NOT EXISTS
+-- (la de control), asi que dejarlas caidas es exactamente el estado de
+-- partida que espera.
+--
+-- Y LA DE CONTROL ES LA QUE IMPORTA: es la que decide si la base se reconstruye
+-- para un lote. Si sobreviviera a un reset, la segunda pasada de DPLY podria
+-- reutilizar una foto tomada antes de la mutacion de la fase 3 del e2e y el
+-- DELTA2 no veria el cambio. Es el modo de fallo que cazo NOV-UB-12.
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_base_contacto;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_ubic_bloqueada;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_reporte_conteo;
+DROP TABLE IF EXISTS bdm_tempo.stg_mock_base_contacto_ctl;
+
+-- ------------------------------------------------------------
 -- Tableros de certificacion. Los dos evaluadores ya son idempotentes por
 -- (lote, modo) -- el de Novedades en
 -- sp_cert_evaluar_criterios_nov_mock.sql:64 --, pero la bateria debe arrancar
