@@ -51,11 +51,20 @@ for cod, lote, direc, muni, depto in filas:
     # Del resto, un 8% tampoco casa, que es el no-match normal del proveedor.
     sin_dato = d in ('N', '') or dp in ('N', '') or m in ('N', 'SIN CIUDAD', '')
     status = 'U' if (sin_dato or h(cod + 'match', 100) < 8) else 'M'
-    lat = lon = ''
+    # Las coordenadas se escriben SIEMPRE, tambien en las filas U, y eso no
+    # es capricho: sp_geo_cargar_georreferenciacion.sql:362-367 evalua
+    # latitud_raw::DECIMAL(38,8) en el MISMO AND que el REGEXP que deberia
+    # protegerlo, y Redshift no garantiza el orden de evaluacion de los
+    # operandos. Un campo vacio aborta el SP entero, y \N tampoco sirve: el
+    # COPY lo entrega como texto literal y el cast muere con
+    # "Invalid digit, Value '\', Pos 0, Type: Decimal" (medido en DEV,
+    # 2026-12-12). El cargador NO guarda la coordenada de una U
+    # (stg_geo_valida la anula con CASE WHEN es_match, y el UPDATE de :497
+    # solo toca status y estado), de modo que escribirla no contamina nada.
+    clat, clon = CEN.get(dp, COL)
+    lat = f"{clat + (h(cod+'la', 30000)-15000)/100000.0:.6f}"
+    lon = f"{clon + (h(cod+'lo', 30000)-15000)/100000.0:.6f}"
     if status == 'M':
-        clat, clon = CEN.get(dp, COL)
-        lat = f"{clat + (h(cod+'la', 30000)-15000)/100000.0:.6f}"
-        lon = f"{clon + (h(cod+'lo', 30000)-15000)/100000.0:.6f}"
         nm += 1
     else:
         nu += 1
@@ -66,8 +75,8 @@ for cod, lote, direc, muni, depto in filas:
     f[3]  = ''                                    # 04 Cod_Dane_Ciudad
     f[4]  = 'GEOCODE'                             # 05 Descripcion_Proceso
     f[5]  = 'URBANA' if status == 'M' else ''     # 06 Zona
-    f[11] = lat                                   # 12 Latitud
-    f[12] = lon                                   # 13 Longitud
+    f[11] = lat                                   # 12 Latitud (siempre)
+    f[12] = lon                                   # 13 Longitud (siempre)
     f[25] = status                                # 26 Status (M | U)
     f[26] = (limpio(direc)[:120] + ', ' + limpio(muni)) if status == 'M' else ''
     geo.append(f)                                 # 27 Match_Addr
@@ -88,13 +97,7 @@ for cod, lote, direc, muni, depto in filas:
             ])
 
 def esc(fila):
-    # Un campo vacio va como \N SIN comillas, que es el null_string del
-    # contrato (geo_config, parametro null_string). Entrecomillarlo lo
-    # convierte en cadena vacia tras REMOVEQUOTES, y
-    # sp_geo_cargar_georreferenciacion.sql:362-367 castea lat/long a DECIMAL
-    # en el MISMO AND que el regex que lo protege: con '' el cast aborta el
-    # SP entero. Es la clase D-DEMO-01 y se pago aqui.
-    return '|'.join(('"' + c + '"') if c != '' else '\\N' for c in fila) + '\n'
+    return '|'.join('"' + c + '"' for c in fila) + '\n'
 
 with gzip.open(f"{SAL}/geo_result_{AMB}_{LOTE}_{FECHA}.csv.gz", 'wt', encoding='utf-8') as w:
     w.write(esc([f"col{i:02d}" for i in range(1, 33)]))

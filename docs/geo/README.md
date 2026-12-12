@@ -93,6 +93,37 @@ nada cartografico.
 **Las `U` salen del dato, no de un porcentaje inventado:** 14.703 candidatos
 traen la direccion en `'N'` y 30.497 el departamento en `'N'`.
 
+## EL CARGADOR NO TOLERA UNA FILA `U` SIN COORDENADAS, DE NINGUNA FORMA
+
+**Y eso es un defecto del paquete que mordera en produccion, no una rareza
+del simulador.** Las filas `U` son justo las que ArcGIS no pudo geocodificar,
+de modo que lo normal es que lleguen sin latitud ni longitud. Medido en DEV
+el 2026-12-12, las tres formas de decir "sin coordenada" revientan:
+
+| Como se escribe | Que pasa |
+|---|---|
+| `""` (comillas vacias) | `REMOVEQUOTES` deja cadena vacia -> `''::DECIMAL` aborta el SP |
+| `\N` sin comillas | **el COPY lo entrega como TEXTO LITERAL**: `Invalid digit, Value '\', Pos 0, Type: Decimal` |
+| NULL de verdad | el cast se evalua igual, por lo de abajo |
+
+**La causa es siempre la misma:** `sp_geo_cargar_georreferenciacion.sql:362-367`
+evalua `latitud_raw::DECIMAL(38,8)` en el **mismo `AND`** que el
+`REGEXP_COUNT` que deberia protegerlo, y Redshift no garantiza el orden de
+evaluacion de los operandos de un `AND`. Es la clase **D-DEMO-01** por
+tercera vez; la forma que SI aguanta es la de
+`sp_unificacion_r2_construir_diccionario_complementos.sql:87`: la guarda en
+OTRA rama del `CASE`.
+
+**El mock no podia verlo**: `sp_geo_simular_arcgis_mock` devuelve coordenadas
+en todas las filas, de modo que la rama no se ejercita ni en principio.
+Cuarto punto ciego del mismo tipo.
+
+**El simulador lo esquiva escribiendo coordenadas SIEMPRE, tambien en las
+`U`**, y eso no contamina: `stg_geo_valida` las anula con
+`CASE WHEN c.es_match` y el `UPDATE` de `:497-507` solo toca `status_match` y
+`estado_geo`. Pero esquivarlo no lo arregla: **el arreglo del SP sigue
+pendiente**.
+
 ## El nulo se escribe `\N`, y por que cuesta un lote entero
 
 **Un campo vacio va como `\N` SIN comillas**, que es el `null_string` que
