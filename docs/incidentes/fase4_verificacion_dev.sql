@@ -113,6 +113,60 @@ SELECT clase, dato, ciudad, departamento
  WHERE clase <> 'DIR'
  LIMIT 20;
 
+SELECT '5c. EL CANAL -- LA FORMA DEL DATO, que es la pregunta de fondo' AS bloque;
+
+-- ESTE ES EL BLOQUE QUE CONTESTA "en canal TEL salen telefonos?". No mira
+-- muestras: cuenta cuantas filas de cada clase traen un dato con la forma de
+-- su canal.
+--   DIR   -> tiene letras (una direccion las tiene; un numero no)
+--   TEL   -> SOLO digitos, 7 o 10 de ellos (desde 2021 los fijos
+--            colombianos son 60X de 10 digitos; los de 7 son de antes)
+--   CEL   -> SOLO digitos, 10, empezando por 3
+--   EMAIL -> lleva arroba
+-- fuera_de_forma TIENE QUE DAR 0 EN LAS CUATRO. Antes de la tanda B el TEL
+-- daba el 100 % fuera de forma, porque su dato era una direccion.
+SELECT clase,
+       COUNT(*)                                                      AS filas,
+       SUM(CASE WHEN clase = 'DIR'   AND dato ~ '[A-Za-z]'       THEN 1
+                WHEN clase = 'TEL'   AND dato ~ '^[0-9]{7}$'     THEN 1
+                WHEN clase = 'TEL'   AND dato ~ '^[0-9]{10}$'    THEN 1
+                WHEN clase = 'CEL'   AND dato ~ '^3[0-9]{9}$'    THEN 1
+                WHEN clase = 'EMAIL' AND dato LIKE '%@%'         THEN 1
+                ELSE 0 END)                                           AS en_forma,
+       SUM(CASE WHEN clase = 'DIR'   AND dato ~ '[A-Za-z]'       THEN 0
+                WHEN clase = 'TEL'   AND dato ~ '^[0-9]{7}$'     THEN 0
+                WHEN clase = 'TEL'   AND dato ~ '^[0-9]{10}$'    THEN 0
+                WHEN clase = 'CEL'   AND dato ~ '^3[0-9]{9}$'    THEN 0
+                WHEN clase = 'EMAIL' AND dato LIKE '%@%'         THEN 0
+                ELSE 1 END)                                           AS fuera_de_forma
+  FROM bdm_datos.mat_info_ubicacion
+ GROUP BY 1
+ ORDER BY 1;
+
+SELECT '5d. EL CANAL -- la llave sigue siendo unica?' AS bloque;
+
+-- EL RIESGO NUMERO UNO DE LA TANDA B. Hasta hoy mat_info_ubicacion.id era el
+-- cod_dw_persona_ubic de la direccion; con los canales como filas, un
+-- telefono y su direccion compartirian ese valor y el id dejaria de ser
+-- unico -- y el cargador hace UPSERT por id. Por eso los canales llevan
+-- cod_dw_contacto_propio (D-ORD-10).
+-- repetidos TIENE QUE DAR 0, antes y despues.
+SELECT COUNT(*)                     AS filas,
+       COUNT(DISTINCT id)           AS ids_distintos,
+       COUNT(*) - COUNT(DISTINCT id) AS repetidos
+  FROM bdm_datos.mat_info_ubicacion;
+
+SELECT '5e. UBICACION AGREGADA -- el reparto por clase' AS bloque;
+
+-- Particiona por (info_basica, ubicacion_clase), de modo que con cuatro
+-- clases en vez de una util tiene que CRECER. Es cambio esperado, no una
+-- regresion: verificar contra Novedad.sql antes de dar la cifra por buena.
+SELECT ubicacion_clase, COUNT(*) AS filas,
+       COUNT(DISTINCT info_basica) AS personas
+  FROM bdm_datos.mat_ubicacion_agregada
+ GROUP BY 1
+ ORDER BY 1;
+
 SELECT '6. LAS SIETE TABLAS DOMINIO -- el radio de impacto' AS bloque;
 
 -- La tanda A no puede mover ninguna. La tanda B mueve mat_info_ubicacion y
