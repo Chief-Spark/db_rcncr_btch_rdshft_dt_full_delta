@@ -92,3 +92,41 @@ nada cartografico.
 
 **Las `U` salen del dato, no de un porcentaje inventado:** 14.703 candidatos
 traen la direccion en `'N'` y 30.497 el departamento en `'N'`.
+
+## El nulo se escribe `\N`, y por que cuesta un lote entero
+
+**Un campo vacio va como `\N` SIN comillas**, que es el `null_string` que
+declara `geo_config`. Entrecomillarlo (`""`) lo deja en cadena vacia tras
+`REMOVEQUOTES`, y eso **aborta el cargador entero**: las filas `U` no llevan
+coordenadas, y `sp_geo_cargar_georreferenciacion.sql:362-367` castea
+`latitud_raw::DECIMAL(38,8)` en el **mismo `AND`** que el `REGEXP_COUNT` que
+deberia protegerlo. Redshift no garantiza el orden de evaluacion de los
+operandos de un `AND`, de modo que el cast se evalua sobre `''` y revienta.
+`NULL::DECIMAL` no revienta; `''::DECIMAL` si.
+
+**Medido el 2026-12-12:** con `""` el SP murio creando `stg_geo_clasif` --
+sobrevivieron `stg_arcgis_georeferenciacion` y `stg_geo_norm`, la siguiente no
+--, el lote se quedo en `procesado por ArcGIS_Externo` con `conteo_cargado`
+ya escrito, cero `UPDATE` aplicados y `status_match` NULL en las 142.437.
+**El build salio verde**: GEO no es bloqueante y el ciclo se traga la
+excepcion con `RAISE INFO` (`16_sp_unificacion_ciclo.sql:396-400`).
+
+**Es la clase D-DEMO-01 por tercera vez** -- una guarda que vive en el mismo
+`AND` que la expresion que protege -- y deja un defecto latente del paquete
+anotado: si ArcGIS entrega un vacio en vez de `\N`, el cargador real se cae
+igual. La forma correcta es la de
+`sp_unificacion_r2_construir_diccionario_complementos.sql:87`: la guarda en
+OTRA rama del `CASE`.
+
+## Para reintentar un lote que quedo a medias
+
+`sp_rcn_geo_02_buscar_resultados` solo recorre lotes en estado **`exportado`**
+(`:184`). Un lote en `procesado por ArcGIS_Externo` **no se reintenta solo**:
+hay que devolverlo antes de relanzar la cadena.
+
+```sql
+UPDATE bdm_datos.geo_lote_control
+   SET estado = 'exportado', fase_fallo = NULL, conteo_cargado = NULL,
+       ultimo_error = NULL, fecha_actualizacion = GETDATE()
+ WHERE lote = 1;
+```

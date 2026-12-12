@@ -88,7 +88,13 @@ for cod, lote, direc, muni, depto in filas:
             ])
 
 def esc(fila):
-    return '|'.join('"' + c + '"' for c in fila) + '\n'
+    # Un campo vacio va como \N SIN comillas, que es el null_string del
+    # contrato (geo_config, parametro null_string). Entrecomillarlo lo
+    # convierte en cadena vacia tras REMOVEQUOTES, y
+    # sp_geo_cargar_georreferenciacion.sql:362-367 castea lat/long a DECIMAL
+    # en el MISMO AND que el regex que lo protege: con '' el cast aborta el
+    # SP entero. Es la clase D-DEMO-01 y se pago aqui.
+    return '|'.join(('"' + c + '"') if c != '' else '\\N' for c in fila) + '\n'
 
 with gzip.open(f"{SAL}/geo_result_{AMB}_{LOTE}_{FECHA}.csv.gz", 'wt', encoding='utf-8') as w:
     w.write(esc([f"col{i:02d}" for i in range(1, 33)]))
