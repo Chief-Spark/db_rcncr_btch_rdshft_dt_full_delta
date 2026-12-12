@@ -6,7 +6,7 @@ Los archivos de la cadena real lanzada **desde el Framework** (no desde
 
 | Archivo | Donde va | Para que |
 |---|---|---|
-| `PE1353.yml` | **raiz** de `<stage>-<cuenta>-fwdynbtch-dynamic-batch-definition-repository` | los CINCO niveles, con los cuatro canales de scoring en paralelo en el nivel 3 |
+| `PE1353.yml` | **raiz** de `<stage>-<cuenta>-fwdynbtch-dynamic-batch-definition-repository` | los SEIS niveles, con los cuatro canales de scoring en paralelo en el nivel 3. El nivel 6 (UNLOAD) sale del paquete SLCOPRBA-1820 |
 | `reconocerfullval1-20261116-2611.val` | carpeta `PE1353/` de `...-dynamic-batch-source-repository` | **dispara FULL**. Su NOMBRE lleva los parametros; el cuerpo no lo lee nadie |
 | `reconocerdeltaval1-20261117-2611.val` | la misma carpeta | **dispara DELTA**. Lo unico que cambia es el nombre |
 | `mnemotecnicos_filas_reconocer.csv` | **dos filas que se AGREGAN** a `mnemotecnicos.csv` en la raiz del bucket de definiciones | sin ellas el Builder muere con `NITNotFoundError`. **Leer `MNEMOTECNICOS_LEEME.md` antes de subirlo** |
