@@ -140,8 +140,14 @@ Cuarto punto ciego del mismo tipo.
 **El simulador lo esquiva escribiendo coordenadas SIEMPRE, tambien en las
 `U`**, y eso no contamina: `stg_geo_valida` las anula con
 `CASE WHEN c.es_match` y el `UPDATE` de `:497-507` solo toca `status_match` y
-`estado_geo`. Pero esquivarlo no lo arregla: **el arreglo del SP sigue
-pendiente**.
+`estado_geo`.
+
+**~~El arreglo del SP sigue pendiente~~ HECHO (2026-12-12, pgm
+SLCOPRBA-1450).** Las tres expresiones de `sp_geo_cargar_georreferenciacion`
+y las tres de su espejo llevan ya el `CAST` en el `THEN` de su propio `CASE`,
+no en el `AND`. **Lo que cambia: una fila sin coordenada se rechaza SOLA y el
+Lote sigue**, en vez de abortar la carga entera. Barrido de la clase hecho en
+el paquete: no queda otro cast dentro de un `AND`.
 
 ## El nulo se escribe `\N`, y por que cuesta un lote entero
 
