@@ -31,8 +31,24 @@ CEN = {
  'ARCHIPIELAGO DE SAN ANDRES, PROVIDENCIA Y SANTA CATALINA':(12.5847,-81.7006),
 }
 COL = (4.5709,-74.2973)           # centro del pais, para lo no mapeado
-PIS = ['ENT_FIN','SALUD','CEN_COM','PARQUE','RESTAU','CAJ_ELE',
-       'SER_ADM','TELCO','ENTRET','CLUB','CONSE','MENSAJE']
+# col07 Tipo_Punto_Interes lleva el VALOR_FUENTE del catalogo de
+# homologacion (27_ddl_catalogo_hom_tipo_pto_int.sql), que son codigos SIC de
+# cuatro digitos, NO la descripcion. sp_novedades_punto_interes_edf.sql:128
+# une por ahi, y con la descripcion el LEFT JOIN no casa y mat_info_punto_
+# interes.tipo sale NULL en todas las filas (medido en DEV, 2026-12-12).
+SIC = [
+ ('3578','CAJ_ELE'),('4493','ENTRET'),('5511','CONSE'),('5512','CONSE'),
+ ('5571','CONSE'), ('5800','RESTAU'),('5813','ENTRET'),('6000','ENT_FIN'),
+ ('6512','CEN_COM'),('7832','ENTRET'),('7929','ENTRET'),('7933','ENTRET'),
+ ('7940','ENTRET'),('7947','PARQUE'),('7985','ENTRET'),('7992','CLUB'),
+ ('7994','ENTRET'),('7996','ENTRET'),('7997','ENTRET'),('7998','ENTRET'),
+ ('8060','SALUD'), ('8231','ENTRET'),('8410','ENTRET'),('9121','SER_ADM'),
+ ('9211','SER_ADM'),('9221','SER_ADM'),('9517','PARQUE'),('9525','SER_ADM'),
+ ('9583','SALUD'), ('9714','MENSAJE'),('9986','TELCO'),('9993','SER_ADM'),
+ ('9994','SER_ADM'),('9996','RESTAU'),
+]
+PIS = [c for c, _ in SIC]
+DESC = dict(SIC)
 NPI = 3                            # puntos de interes por ubicacion con match
 
 def h(s, n):                       # entero determinista en [0, n)
@@ -89,7 +105,7 @@ for cod, lote, direc, muni, depto in filas:
             dist.append([
                 cod, lote, limpio(direc)[:200], lat, lon, 'DISTANCIAS',
                 tipo,                                              # 07 Tipo
-                tipo + ' ' + limpio(muni)[:40],                    # 08 Nombre
+                DESC[tipo] + ' ' + limpio(muni)[:40],              # 08 Nombre
                 f"{float(lat) + (h(cod+tipo+'pla',1200)-600)/100000.0:.6f}",
                 f"{float(lon) + (h(cod+tipo+'plo',1200)-600)/100000.0:.6f}",
                 str(60 + h(cod + tipo, 4900)),                     # 11 metros
@@ -113,3 +129,4 @@ print(f"georreferenciacion: {len(geo)} filas  (M={nm}  U={nu}  {100*nm/len(geo):
 print(f"distancias        : {len(dist)} filas  ({NPI} por ubicacion con match)")
 llaves = set((d[0], d[6], d[11]) for d in dist)
 print(f"llave (ubic,tipo,host) unica: {len(llaves) == len(dist)}  ({len(llaves)})")
+print(f"tipos distintos usados: {len(set(d[6] for d in dist))} de {len(PIS)} del catalogo")

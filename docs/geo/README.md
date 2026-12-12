@@ -52,6 +52,25 @@ Deja `geo_result_<amb>_<lote>_<fecha>.csv.gz` (32 columnas) y
 **Ni `\|` ni `"` dentro de un campo**: el `COPY` va con `REMOVEQUOTES`, que no
 es un lector CSV pleno. El generador los sustituye por espacio.
 
+## La columna 07 lleva el CODIGO del catalogo, no la descripcion
+
+`sp_novedades_punto_interes_edf.sql:128-129` homologa con
+`LEFT JOIN catalogo_hom_tipo_pto_int ON valor_fuente = d.tipo_punto_interes`,
+y esos 34 `valor_fuente` son **codigos SIC de cuatro digitos**
+(`27_ddl_catalogo_hom_tipo_pto_int.sql:63-99`): 3578 cajero, 6000 banca,
+5800 restaurantes. **Medido en DEV el 2026-12-12**: con las descripciones
+(`CAJ_ELE`, `ENT_FIN`) en col07, el join no casa y
+`mat_info_punto_interes.tipo` sale **NULL en las 223.587 filas**, sin un
+error y sin perder una fila.
+
+**Y LO QUE ESTO NO PRUEBA, QUE ES LO QUE IMPORTA.** Ese DDL deja escrito que
+la llave del join **es una hipotesis**: en el legado
+`Cod_Tipo_Punto_Interes_Host` es columna de `V_TIPO_PUNTO_INTERES`
+(`Novedad.sql:4806`), un catalogo que no se ha entregado, y nosotros unimos
+por la col07 del contrato de ArcGIS. **El simulador no cierra esa pregunta,
+porque el contenido de col07 lo elegimos nosotros.** Solo la cierra un
+archivo de distancias REAL, con la consulta que ese mismo DDL deja escrita.
+
 ## El criterio de match, que es una decision y no el contrato
 
 Status `U` donde la direccion es `'N'` o vacia, o el municipio o el
