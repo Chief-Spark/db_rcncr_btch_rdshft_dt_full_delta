@@ -125,7 +125,7 @@ resolverla:**
 
 | Petición | A quién | Qué se pide exactamente |
 |---|---|---|
-| **A — catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | **primero: confirmar que `V_Hom_TipoUbic_Dir_Linea`, `V_Hom_Zona_Linea`, `V_Hom_Fuente_Linea`, `V_Tipo_Via` y `V_ACTIVIDAD_ECONO_CIIU` EXISTEN, en qué base y con qué columnas** (ver §1c); solo entonces el volcado CSV con el formato de los seis que sí llegaron |
+| **A — catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | **primero: confirmar que `V_Hom_TipoUbic_Dir_Linea` y `V_ACTIVIDAD_ECONO_CIIU` EXISTEN** (los otros tres se cayeron el 2026-12-13: `V_Hom_Zona_Linea` por §1e, `V_Tipo_Via` por §1f y `V_Hom_Fuente_Linea` por ser codigo muerto en el AS-IS), en qué base y con qué columnas** (ver §1c); solo entonces el volcado CSV con el formato de los seis que sí llegaron |
 | **B — datashare** | **EDF**, por la vía de `PETICION_RELACIONES_ENMASCARADAS_DATASHARE.md` | que `edf_views` publique **el código de teléfono y el de dirección electrónica** por ubicación (~~y el de zona~~: ya no hace falta, §1e), y las relaciones `V_TELEFONO_FIJO` (con su `COD_AREA`) y `V_DIRECCION_ELECTRONICA` (con su `COD_DW_TIPO_CORREO`) |
 
 **La B es la que vale y es la que nadie había pedido.** Hasta que llegue,
@@ -265,6 +265,36 @@ rompe es un DANE de **cinco** dígitos — solo municipio, sin centro poblado �
 ahí no hay nada que leer. Hay que contar en DEV cuántos `codigo_dane` traen 7-8
 dígitos y cuántos 5. **Sin ese número, cablearlo es suponer.**
 
+## 1f. `V_Tipo_Via` TAMPOCO SE PIDE: SU COLUMNA NO LLEGA A NINGUNA MAT (2026-12-13)
+
+**Conclusión: sale de la petición A.** No porque tengamos el dato, sino porque
+el entregable no lo lleva.
+
+`V_Tipo_Via` se une en `Novedad.sql:8280` por `Cod_DW_Tipo_Via` y sí proyecta
+una columna, `h4.Descripcion_Tipo_Via` (`:8265`). Lo que no hace es llegar al
+final. Medido archivo por archivo:
+
+| Dónde | Ocurrencias de `tipo_via` |
+|---|---|
+| `Vstg_Reconocer_Info_Ubic_Agrupa_Delta` (`120.TPT:515-610`) | **2** — `Descripcion_Tipo_Via` y `Tipo_Via_Principal` |
+| `Vstg_Reconocer_Info_Ubic_Agrupa` (`120.TPT:374-514`), **la única que carga el 130** | **0** |
+| `P0035_Extractor_Novedades_130.TPT` completo | **0** |
+| `111.BTQ` y `140.BTQ` | **0** |
+| nuestros tres paquetes (`descripcion_tipo_via`) | **0** |
+
+El `130.TPT:354` carga desde la vista **no**-Delta
+(`SELECT * FROM Vstg_Reconocer_Info_Ubic_Agrupa WHERE Severidad <> -1`), y esa
+no proyecta la columna. La `_Delta` existe para comparar contra las copias
+`BK_*` y decidir qué cambió; sus columnas de vía no viajan a ninguna de las
+siete `MAT_*`. **Nuestra `mat_ubicacion_agregada` no la declara, y no es un
+hueco del port: es el contrato.**
+
+**Lo que el XPM aporta aquí es secundario**, y conviene no confundir los dos
+argumentos: `standardizedTipoViaPrincipal` ya trae la sigla (`KR` 1.568, `CL`
+596, `DG` 46, `AV` 44, `TV` 21 sobre 2.281 ubicaciones medidas), de modo que
+incluso si algún día la columna entrara al contrato, el insumo está. El motivo
+para no pedirla es el de arriba.
+
 ## 2. Las cuatro columnas del contrato GEO que no se persisten
 
 El contrato `Salida_Georreferenciacion` entrega **32 columnas** y
@@ -322,8 +352,8 @@ falten por portar, y para el `INDICATIVO`, que en `V_Geografia` viene como
 |---|---|---|
 | ~~**0**~~ | ~~`V_Hom_Tip_Ident_Linea`~~ **ENTREGADO el 2026-10-21** | ya no bloquea nada: ver §1b |
 | 1 | `Salida_Geo.pdf` (contrato de 32 columnas con su orden) | `BARRIO`, `ESTRATO`, `LOCALIDAD`, `CODIGO_POSTAL` — y de paso `ZONA` y `tipo_via`, que también viajan en ese contrato |
-| 2 | Los catálogos de homologación a Línea — **petición A de §1b** | `TIPO` y la fuente de la etapa 2. **`ZONA` NO**: le falta la llave, va en la petición B |
-| 3 | `V_TELEFONO_FIJO`, `V_TIPO_CORREO`, `V_DIRECCION_ELECTRONICA`, `V_ZONA_UBICACION` — **petición B de §1b, van a EDF y con sus tres LLAVES** | `INDICATIVO`, `TIPO_CUENTA`, `ZONA` |
+| 2 |  — **petición A de §1b** | `TIPO`. **`ZONA` ya no se pide** (§1e: se calcula del DANE) y **`V_Tipo_Via` tampoco** (§1f: su columna no llega a ninguna MAT) |
+| 3 | **petición B de §1b, a EDF**: el indicativo del teléfono fijo y el tipo de correo, por ubicación. ~~`V_ZONA_UBICACION`~~ salió el 2026-12-13 | `INDICATIVO` y `TIPO_CUENTA` |
 | 4 | Reexport completo de `V_Geografia` y `V_Cod_Entrega_Dato` | los dominios que faltan por portar |
 | 5 | **`V_ACTIVIDAD_ECONO_CIIU`** (ver §6) | `ACTIVIDAD_ECONOMICA` y `VERSION` de `MAT_INFO_ACTIVIDAD_ECONOMICA` |
 
