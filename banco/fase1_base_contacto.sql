@@ -76,6 +76,7 @@ CREATE TABLE bdm_tempo.stg_base_contacto (
   -- trae solas, pero Postgres valida la referencia al CREATE VIEW.
   barrio                           VARCHAR(100),
   codigo_postal                    VARCHAR(20),
+  localidad                        VARCHAR(100),
   estrato                          VARCHAR(10)
 );
 
@@ -117,5 +118,6 @@ CREATE TABLE bdm_tempo.stg_mock_base_contacto (
   -- trae solas, pero Postgres valida la referencia al CREATE VIEW.
   barrio                           VARCHAR(100),
   codigo_postal                    VARCHAR(20),
+  localidad                        VARCHAR(100),
   estrato                          VARCHAR(10)
 );
