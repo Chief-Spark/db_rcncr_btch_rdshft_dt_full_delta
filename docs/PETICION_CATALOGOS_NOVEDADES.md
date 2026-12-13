@@ -352,7 +352,7 @@ falten por portar, y para el `INDICATIVO`, que en `V_Geografia` viene como
 |---|---|---|
 | ~~**0**~~ | ~~`V_Hom_Tip_Ident_Linea`~~ **ENTREGADO el 2026-10-21** | ya no bloquea nada: ver §1b |
 | 1 | `Salida_Geo.pdf` (contrato de 32 columnas con su orden) | `BARRIO`, `ESTRATO`, `LOCALIDAD`, `CODIGO_POSTAL` — y de paso `ZONA` y `tipo_via`, que también viajan en ese contrato |
-| 2 |  — **petición A de §1b** | `TIPO`. **`ZONA` ya no se pide** (§1e: se calcula del DANE) y **`V_Tipo_Via` tampoco** (§1f: su columna no llega a ninguna MAT) |
+| 2 | `V_Hom_TipoUbic_Dir_Linea` — **petición A de §1b** | `TIPO`. **`ZONA` ya no se pide** (§1e: se calcula del DANE) y **`V_Tipo_Via` tampoco** (§1f: su columna no llega a ninguna MAT) |
 | 3 | **petición B de §1b, a EDF**: el indicativo del teléfono fijo y el tipo de correo, por ubicación. ~~`V_ZONA_UBICACION`~~ salió el 2026-12-13 | `INDICATIVO` y `TIPO_CUENTA` |
 | 4 | Reexport completo de `V_Geografia` y `V_Cod_Entrega_Dato` | los dominios que faltan por portar |
 | 5 | **`V_ACTIVIDAD_ECONO_CIIU`** (ver §6) | `ACTIVIDAD_ECONOMICA` y `VERSION` de `MAT_INFO_ACTIVIDAD_ECONOMICA` |
