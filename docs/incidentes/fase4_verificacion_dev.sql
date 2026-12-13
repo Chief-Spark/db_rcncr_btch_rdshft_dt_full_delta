@@ -158,14 +158,71 @@ SELECT COUNT(*)                     AS filas,
 
 SELECT '5e. UBICACION AGREGADA -- el reparto por clase' AS bloque;
 
--- Particiona por (info_basica, ubicacion_clase), de modo que con cuatro
--- clases en vez de una util tiene que CRECER. Es cambio esperado, no una
--- regresion: verificar contra Novedad.sql antes de dar la cifra por buena.
+-- EL GRANO NO ES (info_basica, ubicacion_clase), QUE ES LO QUE ESTA LINEA
+-- DECIA: sp_novedades_ubi_agregada_edf.sql:141 agrupa por siete columnas --
+-- (tipo_identificacion, numero_identificacion, info_basica, dato,
+--  codigo_dane, ciudad, departamento). Con cuatro clases en vez de una util
+-- tiene que CRECER; el reparto se lee con el bloque 5f, que dice DONDE nace
+-- el exceso.
 SELECT ubicacion_clase, COUNT(*) AS filas,
        COUNT(DISTINCT info_basica) AS personas
   FROM bdm_datos.mat_ubicacion_agregada
  GROUP BY 1
  ORDER BY 1;
+
+SELECT '5f. DE DONDE SALE EL EXCESO DE LA AGREGADA -- etapa 2 contra su grano' AS bloque;
+
+-- EL BLOQUE 5e DEJO UNA DISCREPANCIA ABIERTA (2026-12-13): la agregada trae
+-- 290.832 filas y mat_info_ubicacion 254.515. DIR cuadra EXACTO
+-- (83.672 = 83.672) y los tres canales no: EMAIL +26.974, TEL +18.796,
+-- CEL +6.155. Que DIR cuadre al digito descarta que el cargador acumule
+-- corridas viejas: reconstruye. Luego el exceso nace ANTES, en la etapa 2.
+--
+-- LAS DOS ETAPAS SON RAMAS DISTINTAS DEL MISMO SP: la 9 alimenta
+-- mat_info_ubicacion y la 2 alimenta mat_ubicacion_agregada
+-- (30_ddl_novedades.sql, los dos contratos). Este bloque mide la 2.
+--
+-- EL GRANO DE LA AGREGADA SON SIETE COLUMNAS, no (info_basica, clase):
+-- sp_novedades_ubi_agregada_edf.sql:141 agrupa por
+-- (tipo_identificacion, numero_identificacion, info_basica, dato,
+--  codigo_dane, ciudad, departamento).
+--
+-- OJO: la etapa 2 sobrevive a la corrida porque deploy.par de dt ya no corre
+-- reset_mock.sql. Si sale en 0 filas, hay que relanzar el e2e real antes de
+-- leer nada de aqui.
+SELECT COUNT(*)                                    AS filas_etapa2,
+       COUNT(DISTINCT id)                          AS ids_distintos,
+       COUNT(DISTINCT tipo_identificacion || '|' || numero_identificacion
+                   || '|' || info_basica  || '|' || COALESCE(dato, '')
+                   || '|' || COALESCE(codigo_dane, '')
+                   || '|' || COALESCE(ciudad, '')
+                   || '|' || COALESCE(departamento, ''))  AS en_el_grano_agregada
+  FROM bdm_tempo.stg_nov_ubica_etapa_2;
+
+-- Y el reparto por clase, que la etapa 2 no lleva: se trae de la 9 por id.
+-- Va contra un SELECT DISTINCT y no contra la tabla, para no multiplicar.
+SELECT COALESCE(e9.clase, '(sin clase en etapa 9)')  AS clase,
+       COUNT(*)                                      AS filas_etapa2,
+       COUNT(DISTINCT e2.tipo_identificacion || '|' || e2.numero_identificacion
+                   || '|' || e2.info_basica  || '|' || COALESCE(e2.dato, '')
+                   || '|' || COALESCE(e2.codigo_dane, '')
+                   || '|' || COALESCE(e2.ciudad, '')
+                   || '|' || COALESCE(e2.departamento, ''))  AS en_el_grano_agregada
+  FROM bdm_tempo.stg_nov_ubica_etapa_2 e2
+  LEFT JOIN (SELECT DISTINCT id, clase FROM bdm_tempo.stg_nov_ubica_etapa_9) e9
+         ON e9.id = e2.id
+ GROUP BY 1
+ ORDER BY 1;
+
+-- COMO SE LEE, Y ES BINARIO:
+--   si en_el_grano_agregada de un canal YA trae su exceso (EMAIL ~103.675,
+--   TEL ~36.672), la multiplicacion esta en la etapa 2 -- y el sitio a mirar
+--   es su INNER JOIN de reportes, que la tanda B cambio de e9.id a
+--   cod_dw_persona_ubic_dir;
+--   si la etapa 2 cuadra con mat_info_ubicacion (EMAIL ~83.405,
+--   TEL ~20.522), el exceso lo introduce sp_novedades_ubi_agregada_edf y hay
+--   que mirar sus nueve GROUP BY, no la etapa 2.
+-- NO SE ABRE TRABAJO NI SE TOCA CODIGO ANTES DE TENER ESTE NUMERO.
 
 SELECT '6. LAS SIETE TABLAS DOMINIO -- el radio de impacto' AS bloque;
 
