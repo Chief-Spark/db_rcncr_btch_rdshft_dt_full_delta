@@ -295,6 +295,42 @@ argumentos: `standardizedTipoViaPrincipal` ya trae la sigla (`KR` 1.568, `CL`
 incluso si algún día la columna entrara al contrato, el insumo está. El motivo
 para no pedirla es el de arriba.
 
+## 1g. `tipo_cuenta` SE RETIRA DE LA PETICIÓN: DECISIÓN CERRADA (2026-12-13)
+
+**No se le pide nada a nadie por esta columna.** Decisión del usuario:
+*"edf no tiene como publicarla, supongo que debemos seguir dejando en null"*.
+
+El legado la resuelve en **dos saltos** (`Novedad.sql:8170-8173`):
+
+```
+TMP_UBICA_ETAPA_6.COD_DW_UBIC
+  └─> V_DIRECCION_ELECTRONICA  por COD_DW_UBIC        → COD_DW_TIPO_CORREO
+        └─> V_TIPO_CORREO      por COD_DW_TIPO_CORREO → DESCRIPCION_TIPO_CORREO
+```
+
+**Esta petición decía que la llave era `cod_dw_direccion_electronica` y era
+falso.** La llave de entrada es `COD_DW_UBIC`, que sí existe en nuestro modelo
+— pero el nuestro es un **hash propio**, `FNV_HASH(texto estandarizado || '|' ||
+DANE)`, y no el surrogate del DWH de Teradata. Aunque EDF publicara
+`V_DIRECCION_ELECTRONICA` tal cual, sus llaves no casarían con las nuestras.
+Es el mismo bloqueo que `COD_DW_ACT_ECONO_CIIU` en la sección 1d.
+
+| Lo que se pedía | Por qué no sirve |
+|---|---|
+| CSV de `V_TIPO_CORREO` a catálogos | sin el primer salto no hay código que traducir |
+| `V_DIRECCION_ELECTRONICA` a EDF | es relación de dato, y su `COD_DW_UBIC` es de Teradata |
+
+**Lo único que lo desbloquearía:** que EDF publique el tipo del correo
+**colgado del contacto, por `(id, index)`** — la llave que sí compartimos,
+exactamente como ya hace con `contacttype`. Si alguna vez se plantea, esa es la
+petición, y no un volcado.
+
+**Y que no había sustituto está medido:** de las 1.071 columnas del catálogo de
+DEV, 57 llevan `type`/`tipo` y ninguna es el tipo de un correo (las de cuenta
+son financieras). El `contacttype` de las filas con `@` vale `10` en el 99,95%
+—código de canal—, y `standardizedtipo` resultó ser la *forma* de la dirección
+(`VIA`, `DESCRIPTIVE`, `RURAL`, `MANZANA`), otro dominio.
+
 ## 2. Las cuatro columnas del contrato GEO que no se persisten
 
 El contrato `Salida_Georreferenciacion` entrega **32 columnas** y
