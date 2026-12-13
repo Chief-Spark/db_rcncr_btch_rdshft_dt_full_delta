@@ -108,7 +108,7 @@ lo une. Leído join por join:
 | Columna | Qué falta | Llave del join en el legado | ¿Basta un volcado? | **Dueño** |
 |---|---|---|---|---|
 | `tipo` | `V_Hom_TipoUbic_Dir_Linea` | `Descripcion_Tipo_Ubicacion_Dir`, **texto, ya lo tenemos** (`Novedad.sql:8279`) | **SÍ** | **quien entrega los CSV de catálogos** |
-| `zona` | `V_ZONA_UBICACION` + `V_Hom_Zona_Linea` | `cod_dw_zona_ubicacion` (`:7683`), **no existe en los tres paquetes** | **NO** | **EDF — datashare** |
+| ~~`zona`~~ | ~~`V_ZONA_UBICACION` + `V_Hom_Zona_Linea`~~ | ~~`cod_dw_zona_ubicacion` (`:7683`)~~ | **NO SE PIDE** | **nadie: se calcula del DANE que ya recibimos (§1e)** |
 | `indicativo` | `V_TELEFONO_FIJO` | `cod_dw_telefono` (`:7968`), en **NULL** (`sp_novedades_ubicacion_edf.sql:605`) | **NO** | **EDF — datashare** |
 | `tipo_cuenta` | `V_TIPO_CORREO` + `V_DIRECCION_ELECTRONICA` | `cod_dw_direccion_electronica` (`:8172`), en **NULL** (`:606`) | **NO** | **EDF — datashare** |
 
@@ -126,11 +126,12 @@ resolverla:**
 | Petición | A quién | Qué se pide exactamente |
 |---|---|---|
 | **A — catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | **primero: confirmar que `V_Hom_TipoUbic_Dir_Linea`, `V_Hom_Zona_Linea`, `V_Hom_Fuente_Linea`, `V_Tipo_Via` y `V_ACTIVIDAD_ECONO_CIIU` EXISTEN, en qué base y con qué columnas** (ver §1c); solo entonces el volcado CSV con el formato de los seis que sí llegaron |
-| **B — datashare** | **EDF**, por la vía de `PETICION_RELACIONES_ENMASCARADAS_DATASHARE.md` | que `edf_views` publique **el código de teléfono, el de dirección electrónica y el de zona** por ubicación, y las relaciones `V_TELEFONO_FIJO` (con su `COD_AREA`) y `V_DIRECCION_ELECTRONICA` (con su `COD_DW_TIPO_CORREO`) |
+| **B — datashare** | **EDF**, por la vía de `PETICION_RELACIONES_ENMASCARADAS_DATASHARE.md` | que `edf_views` publique **el código de teléfono y el de dirección electrónica** por ubicación (~~y el de zona~~: ya no hace falta, §1e), y las relaciones `V_TELEFONO_FIJO` (con su `COD_AREA`) y `V_DIRECCION_ELECTRONICA` (con su `COD_DW_TIPO_CORREO`) |
 
-**La B es la que vale el 75% y es la que nadie había pedido.** Hasta que llegue,
-`zona`, `indicativo` y `tipo_cuenta` **se quedan en NULL por diseño**, no por
-un catálogo pendiente, y conviene escribirlo así en el tablero.
+**La B es la que vale y es la que nadie había pedido.** Hasta que llegue,
+`indicativo` y `tipo_cuenta` **se quedan en NULL por diseño**, no por un
+catálogo pendiente, y conviene escribirlo así en el tablero. **`zona` salió de
+esa lista el 2026-12-13**: ver §1e.
 
 **Y NO HAY NADA EN CONFLUENCE: medido con cuatro CQL el 2026-12-13.** Cero
 menciones de los cinco nombres en ninguna página del sitio `experian.atlassian.net`;
@@ -228,6 +229,41 @@ Se mide con `COUNT(*)` contra `COUNT(DISTINCT llave)` sobre el propio archivo,
 antes de escribir una línea de DDL.
 
 ---
+
+## 1e. `zona` NO NECESITA CATÁLOGO: SE CALCULA DEL DANE (2026-12-13)
+
+**Conclusión: `V_ZONA_UBICACION`, `V_Hom_Zona_Linea` y la llave
+`cod_dw_zona_ubicacion` salen de esta petición.** No porque hayan llegado, sino
+porque el valor que el negocio ve se deriva de una columna que ya recibimos.
+
+La fuente es `Documentacion HDC + Reconocer` (Confluence, espacio `CCH`, página
+603075232, 2026-12-08), que documenta campo por campo lo que el consumidor ve en
+el informe de HDC Ley producto 64:
+
+| Campo del informe | Cómo lo obtiene, según esa página |
+|---|---|
+| **Zona** (§3.5) | *"BDLDI3 calcula el código U/R a partir del DANE normalizado"*, y el helper cambia `U` por `URB` y `R` por `RUR`. **Ningún catálogo** |
+| **Estrato** (§3.3) | *"la etapa host busca el dato en la coincidencia cartográfica"* y *"no aplica un catálogo"*. Es ArcGIS, o sea el contrato GEO de la §2 |
+| Tipo (§3.4) | tres banderas booleanas — residencia, laboral, correspondencia — que componen `RES - LAB - CRR` |
+
+**Y la llave del cálculo ya la tenemos, medido en nuestro propio código:**
+`24_ddl_catalogo_divipola_cabecera.sql:13` dice *"Solo cabeceras: código de 8
+dígitos terminado en 000"*, y su siembra lo confirma — `5001000` es Medellín
+cabecera. La regla del host es exactamente esa: **termina en `000` → urbano, si
+no → rural.**
+
+**Pero sería una divergencia nuestra, no paridad, y hay que escribirlo así.** El
+legado de Novedades no calcula nada: une por catálogo (`Novedad.sql:7671-7672`,
+`:7683`), y un `grep` de `URB`/`RUR` en los 406 KB de `Novedad.sql` da **cero**.
+El cálculo por DANE es de **otro componente** — el host del HDC —, igual de
+legítimo para el negocio y distinto del AS-IS que portamos.
+
+**Falta una medición antes de cablearlo, y puede tumbarlo.** `cod_dw_ciudad` es
+INTEGER, así que Medellín viaja como `5001000`: se pierde el cero de cabeza y
+los tres últimos dígitos no se alteran, con lo que la regla aguanta. Lo que la
+rompe es un DANE de **cinco** dígitos — solo municipio, sin centro poblado —:
+ahí no hay nada que leer. Hay que contar en DEV cuántos `codigo_dane` traen 7-8
+dígitos y cuántos 5. **Sin ese número, cablearlo es suponer.**
 
 ## 2. Las cuatro columnas del contrato GEO que no se persisten
 
