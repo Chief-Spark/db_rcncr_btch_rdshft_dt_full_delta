@@ -69,7 +69,14 @@ CREATE TABLE bdm_tempo.stg_base_contacto (
   cod_tipo_ident_fte               VARCHAR(20),
   lote                             INTEGER,
   ind_unificacion                  INTEGER,
-  bloqueado                        INTEGER
+  bloqueado                        INTEGER,
+  -- 2026-12-13 (SLCOPRBA-1449): barrio, codigo postal y estrato, que la vista
+  -- real toma del datashare con guarda de forma. Van aqui por lo mismo que
+  -- las otras 30: el CTAS del SP hace SELECT * de la vista y en Redshift las
+  -- trae solas, pero Postgres valida la referencia al CREATE VIEW.
+  barrio                           VARCHAR(100),
+  codigo_postal                    VARCHAR(20),
+  estrato                          VARCHAR(10)
 );
 
 DROP TABLE IF EXISTS bdm_tempo.stg_mock_base_contacto;
@@ -103,5 +110,12 @@ CREATE TABLE bdm_tempo.stg_mock_base_contacto (
   cod_tipo_ident_fte               VARCHAR(20),
   lote                             INTEGER,
   ind_unificacion                  INTEGER,
-  bloqueado                        INTEGER
+  bloqueado                        INTEGER,
+  -- 2026-12-13 (SLCOPRBA-1449): barrio, codigo postal y estrato, que la vista
+  -- real toma del datashare con guarda de forma. Van aqui por lo mismo que
+  -- las otras 30: el CTAS del SP hace SELECT * de la vista y en Redshift las
+  -- trae solas, pero Postgres valida la referencia al CREATE VIEW.
+  barrio                           VARCHAR(100),
+  codigo_postal                    VARCHAR(20),
+  estrato                          VARCHAR(10)
 );

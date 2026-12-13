@@ -326,6 +326,31 @@ vista.
 
 ---
 
+## 2b. TRES DE ESAS CUATRO COLUMNAS YA TIENEN RELLENO DESDE EL DATASHARE, Y LA PETICIÓN NO SE CAE (2026-12-13)
+
+**Medido contra el catálogo de DEV** (`docs/edf_views/svv_all_columns_2026-10-20.csv`,
+1.071 columnas), tres de las cuatro existen en `edf_views` y ya están cableadas
+(strct `9acd63d`, pgm `792f0d5`):
+
+| Columna | En EDF | Útil en DEV | Qué sigue pidiéndose a GEO |
+|---|---|---|---|
+| `BARRIO` | `contactinformations.val.contactneighborhood` | **60.421 (5,7%)** | el 94% restante |
+| `ESTRATO` | `xpm_location."location.val.stratum"` | 711 (0,05%) | **prácticamente todo** |
+| `CODIGO_POSTAL` | `contactinformations.val.contactzipcode` | **~0** | **todo**: el campo trae DANE de 5 dígitos (`25754`), no postales de 6 |
+| `LOCALIDAD` | **no existe** | — | **todo** |
+
+**Por qué la petición sigue en pie:** EDF es *relleno parcial*, el contrato GEO
+es la fuente del legado (`V_ESTRATO_DIRECCION`,
+`RELACION_UBICAC_ESTANDAR_GEO.URBANIZACION_BARRIO`) y es la única que cubre el
+universo. Lo que cambia es la urgencia: `BARRIO` ya no sale vacío del todo, y
+`CODIGO_POSTAL` y `LOCALIDAD` siguen dependiendo **solo** de GEO.
+
+**Y una consecuencia de diseño que hay que resolver cuando GEO llegue:** aguas
+abajo tiene que ir `COALESCE(geo, edf)` con GEO delante. Hoy no está puesto
+porque la subconsulta `g` de `v_xpm_ubicacion_estandarizada` filtra por
+coordenada no nula, y ampliar ese `WHERE` cambiaría qué fila gana su
+`ROW_NUMBER`, o sea latitud y longitud, que están certificadas.
+
 ## 3. Dos CSV llegaron truncados a 1.000 filas exactas
 
 | Archivo | Filas | Señal |
