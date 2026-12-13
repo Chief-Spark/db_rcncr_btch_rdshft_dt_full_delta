@@ -78,7 +78,7 @@ Cruzados los catálogos que `PRO_Novedad_Linea_Ubicacion` lee
 | `V_GESTION_REGISTRO` | sí | — | — |
 | **`V_Hom_TipoUbic_Dir_Linea`** | **no** | `TIPO` | `NOV-UB-16` |
 | **`V_ZONA_UBICACION`** y **`V_Hom_Zona_Linea`** | **no** | `ZONA` | `NOV-UB-17` |
-| **`V_Hom_Tip_Ident_Linea`** | **no** | `TIPO_IDENTIFICACION` | `NOV-UB-18`, `NOV-AE-07` y `NOV-AG-02..08` — **ver §0: vacía un dominio entero** |
+| ~~`V_Hom_Tip_Ident_Linea`~~ | **SÍ, llegó el 2026-10-21** | ninguna: `tipo_identificacion` **se puebla** (`sp_novedades_ubicacion_edf.sql:558-560`) | `NOV-UB-18` cerrado |
 | **`V_TELEFONO_FIJO`** | **no** | `INDICATIVO` | `NOV-UB-19` |
 | **`V_TIPO_CORREO`** | **no** | `TIPO_CUENTA` | `NOV-UB-20` |
 | **`V_DIRECCION_ELECTRONICA`** | **no** | puente a `V_TIPO_CORREO` | `NOV-UB-20` |
@@ -95,6 +95,51 @@ y el `COALESCE` interno jamás devuelve NULL, así que toda fuente desconocida
 sale como `'CAM'` y la homologación es código muerto. Lo hemos portado literal.
 Si el catálogo llega, hay que decidir **antes** si se corrige la fórmula o se
 conserva el defecto — no es una decisión de migración, es funcional.
+
+---
+
+## 1b. EL REPARTO POR DUEÑO, Y TRES DE LAS CUATRO NO SON UN VOLCADO (2026-12-13)
+
+**Esta petición metía los cinco objetos en el mismo saco y eso la hacía
+inejecutable: un volcado de catalogo solo desbloquea UNA de las cuatro
+columnas.** El bloqueo no es el catálogo, es la **llave** con la que el legado
+lo une. Leído join por join:
+
+| Columna | Qué falta | Llave del join en el legado | ¿Basta un volcado? | **Dueño** |
+|---|---|---|---|---|
+| `tipo` | `V_Hom_TipoUbic_Dir_Linea` | `Descripcion_Tipo_Ubicacion_Dir`, **texto, ya lo tenemos** (`Novedad.sql:8279`) | **SÍ** | **quien entrega los CSV de catálogos** |
+| `zona` | `V_ZONA_UBICACION` + `V_Hom_Zona_Linea` | `cod_dw_zona_ubicacion` (`:7683`), **no existe en los tres paquetes** | **NO** | **EDF — datashare** |
+| `indicativo` | `V_TELEFONO_FIJO` | `cod_dw_telefono` (`:7968`), en **NULL** (`sp_novedades_ubicacion_edf.sql:605`) | **NO** | **EDF — datashare** |
+| `tipo_cuenta` | `V_TIPO_CORREO` + `V_DIRECCION_ELECTRONICA` | `cod_dw_direccion_electronica` (`:8172`), en **NULL** (`:606`) | **NO** | **EDF — datashare** |
+
+**Y DOS DE LOS CINCO OBJETOS NO SON CATÁLOGOS DE DOMINIO: SON RELACIONES DE
+DATO.** `V_TELEFONO_FIJO` se une por `COD_DW_TELEFONO` y
+`V_DIRECCION_ELECTRONICA` por `COD_DW_UBIC`: una fila por teléfono y una por
+ubicación, no un dominio de códigos. **Pedirlas como volcado CSV es pedirlas al
+dueño equivocado**, y además no servirían: sin `cod_dw_telefono` en nuestra RPU
+no hay con qué unirlas. Las tres llaves son la `DIVERGENCIA 4` que el propio SP
+ya declara (`sp_novedades_ubicacion_edf.sql:24`, `:508`).
+
+**POR ESO LA PETICIÓN SE PARTE EN DOS, y cada mitad va a quien puede
+resolverla:**
+
+| Petición | A quién | Qué se pide exactamente |
+|---|---|---|
+| **A — volcado de catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | `V_Hom_TipoUbic_Dir_Linea`, `V_Hom_Zona_Linea`, `V_Hom_Fuente_Linea`, `V_Tipo_Via` y `V_ACTIVIDAD_ECONO_CIIU`, en CSV con el mismo formato que los seis que sí llegaron |
+| **B — datashare** | **EDF**, por la vía de `PETICION_RELACIONES_ENMASCARADAS_DATASHARE.md` | que `edf_views` publique **el código de teléfono, el de dirección electrónica y el de zona** por ubicación, y las relaciones `V_TELEFONO_FIJO` (con su `COD_AREA`) y `V_DIRECCION_ELECTRONICA` (con su `COD_DW_TIPO_CORREO`) |
+
+**La B es la que vale el 75% y es la que nadie había pedido.** Hasta que llegue,
+`zona`, `indicativo` y `tipo_cuenta` **se quedan en NULL por diseño**, no por
+un catálogo pendiente, y conviene escribirlo así en el tablero.
+
+**Y NO HAY NADA EN CONFLUENCE: medido con cuatro CQL el 2026-12-13.** Cero
+menciones de los cinco nombres en ninguna página del sitio `experian.atlassian.net`;
+el único rastro es un adjunto de 2019 (`Requerimiento_NuevoReconocer_CU3.docx`,
+espacio `SPEPRO`, página 345243921). Los demás aciertos son homónimos:
+`TELEFONO_FIJO` como columna de un archivo plano de CIREX. **La malla de
+Reconocer** (diagrama `588498940`, `SPEPRO`, 2026-11-23) solo declara jobs
+`CAT_*` para `TIPO_ATRIBUTO`, `ATRIBUTO`, `GEOGRAFIA` y `CARACTERISTICAS`:
+**evidencia parcial, no medición**, porque el cuerpo del diagrama llega truncado.
 
 ---
 
@@ -153,10 +198,10 @@ falten por portar, y para el `INDICATIVO`, que en `V_Geografia` viene como
 
 | # | Qué | Desbloquea |
 |---|---|---|
-| **0** | **`V_Hom_Tip_Ident_Linea`** (dos columnas, ver §0) | **el dominio Ubicación Agregada entero**, más `NOV-UB-18` y `NOV-AE-07` |
+| ~~**0**~~ | ~~`V_Hom_Tip_Ident_Linea`~~ **ENTREGADO el 2026-10-21** | ya no bloquea nada: ver §1b |
 | 1 | `Salida_Geo.pdf` (contrato de 32 columnas con su orden) | `BARRIO`, `ESTRATO`, `LOCALIDAD`, `CODIGO_POSTAL` — y de paso `ZONA` y `tipo_via`, que también viajan en ese contrato |
-| 2 | Los cuatro catálogos de homologación a Línea | `TIPO`, `ZONA`, `TIPO_IDENTIFICACION` y la fuente de la etapa 2 |
-| 3 | `V_TELEFONO_FIJO`, `V_TIPO_CORREO`, `V_DIRECCION_ELECTRONICA`, `V_ZONA_UBICACION`, `V_Tipo_Via` | `INDICATIVO`, `TIPO_CUENTA` |
+| 2 | Los catálogos de homologación a Línea — **petición A de §1b** | `TIPO` y la fuente de la etapa 2. **`ZONA` NO**: le falta la llave, va en la petición B |
+| 3 | `V_TELEFONO_FIJO`, `V_TIPO_CORREO`, `V_DIRECCION_ELECTRONICA`, `V_ZONA_UBICACION` — **petición B de §1b, van a EDF y con sus tres LLAVES** | `INDICATIVO`, `TIPO_CUENTA`, `ZONA` |
 | 4 | Reexport completo de `V_Geografia` y `V_Cod_Entrega_Dato` | los dominios que faltan por portar |
 | 5 | **`V_ACTIVIDAD_ECONO_CIIU`** (ver §6) | `ACTIVIDAD_ECONOMICA` y `VERSION` de `MAT_INFO_ACTIVIDAD_ECONOMICA` |
 
