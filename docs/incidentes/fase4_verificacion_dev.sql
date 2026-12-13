@@ -282,3 +282,65 @@ SELECT COUNT(*)            AS filas,
        COUNT(DISTINCT id)  AS ids,
        COUNT(*) - COUNT(DISTINCT id) AS repetidos
   FROM bdm_datos.mat_info_ubicacion;
+
+-- ============================================================
+-- 5h. DE DONDE SACAMOS EL INDICATIVO SI EDF NO LO PUBLICA (2026-12-13)
+--
+-- CONTEXTO: 'indicativo' sale en NULL (sp_novedades_ubicacion_edf.sql:605)
+-- porque el legado lo lee de V_TELEFONO_FIJO.COD_AREA uniendo por
+-- cod_dw_telefono (Novedad.sql:7968), un surrogate del DWH de Teradata que
+-- edf_views no publica ni va a publicar.
+--
+-- HIPOTESIS A MEDIR: desde 2022 el fijo colombiano son 10 digitos, 60X mas
+-- siete, de modo que el indicativo YA VIAJA DENTRO del numero y se deriva sin
+-- catalogo. El LTRIM(...,'0') de 03_vistas_contacto_canal_edf_views.sql:66
+-- no lo estorba, porque 60X no empieza por cero.
+--
+-- ESTO NO CABLEA NADA: decide si la via 1 cubre el universo o hace falta el
+-- plan B (mapa departamento -> indicativo del plan de numeracion de la CRC,
+-- que se toma de la fuente oficial y nunca de memoria: un mapa inventado
+-- seria una divergencia disfrazada de columna poblada, como F3-09).
+-- Las tres consultas son de solo lectura.
+-- ============================================================
+
+-- 5h-1. El reparto por forma. 'DERIVABLE' es lo que la via 1 resuelve sola.
+SELECT CASE WHEN dato !~ '^[0-9]+$'         THEN 'no numerico'
+            WHEN LEN(dato) = 10 AND LEFT(dato, 2) = '60' THEN 'DERIVABLE: 10 digitos 60X'
+            WHEN LEN(dato) = 10                          THEN '10 digitos, no empieza 60'
+            WHEN LEN(dato) = 7                           THEN '7 digitos: formato viejo, sin indicativo'
+            ELSE 'otro largo: ' || CAST(LEN(dato) AS VARCHAR)
+       END                                   AS forma,
+       COUNT(*)                              AS filas,
+       COUNT(DISTINCT dato)                  AS numeros_distintos
+  FROM bdm_datos.mat_info_ubicacion
+ WHERE clase = 'TEL'
+ GROUP BY 1
+ ORDER BY 2 DESC;
+
+-- 5h-2. Que indicativos salen, y si el reparto es creible. Bogota (601) y
+-- Antioquia (604) deberian llevarse el grueso; un indicativo raro con muchas
+-- filas es senal de que la via 1 esta leyendo basura y no un codigo de area.
+SELECT LEFT(dato, 3)        AS indicativo,
+       COUNT(*)             AS filas,
+       COUNT(DISTINCT dato) AS numeros_distintos
+  FROM bdm_datos.mat_info_ubicacion
+ WHERE clase = 'TEL'
+   AND dato ~ '^[0-9]+$'
+   AND LEN(dato) = 10
+   AND LEFT(dato, 2) = '60'
+ GROUP BY 1
+ ORDER BY 2 DESC;
+
+-- 5h-3. El plan B solo sirve donde haya departamento. De lo que la via 1 NO
+-- resuelve, cuanto trae departamento con el que mapear.
+-- OJO: si 'sin_departamento' se lleva el grueso, el plan B tampoco cubre y
+-- la columna se queda en NULL por diseno, como zona antes del 2026-12-13.
+SELECT COUNT(*)                                                        AS no_derivables,
+       SUM(CASE WHEN NULLIF(TRIM(departamento), '') IS NOT NULL
+                THEN 1 ELSE 0 END)                                     AS con_departamento,
+       SUM(CASE WHEN NULLIF(TRIM(departamento), '') IS NULL
+                THEN 1 ELSE 0 END)                                     AS sin_departamento,
+       COUNT(DISTINCT NULLIF(TRIM(departamento), ''))                  AS departamentos_distintos
+  FROM bdm_datos.mat_info_ubicacion
+ WHERE clase = 'TEL'
+   AND NOT (dato ~ '^[0-9]+$' AND LEN(dato) = 10 AND LEFT(dato, 2) = '60');
