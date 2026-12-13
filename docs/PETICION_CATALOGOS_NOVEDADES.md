@@ -178,6 +178,57 @@ que es un **parámetro** del procedimiento (`Novedad.sql:7683`, `:7968`, `:8172`
 
 ---
 
+## 1d. `V_ACTIVIDAD_ECONO_CIIU` LLEGÓ Y NO BASTA: LE FALTA LA COLUMNA QUE HACE ÚNICA LA LLAVE (2026-12-13)
+
+**Entregado el 2026-12-13 y guardado en
+`docs/legado_teradata/reconocer/catalogos/REC_VISTA - V_Actividad_Econo_CIIU.csv`.**
+Tres columnas: `Cod_DW_Act_Econo_CIIU`, `Cod_Act_Econo_CIIU_Fte`,
+`Desc_Act_Econo_CIIU`. **El nombre del archivo dice `ACTIVIDAD_ECONOMICA` y el
+legado la llama `V_ACTIVIDAD_ECONO_CIIU`** (`Novedad.sql:1362`, `:3182`): misma
+clase de cruce de nomenclatura que ya se pagó con `NOV-HIS-01`.
+
+**MEDIDO SOBRE EL ARCHIVO, no estimado:**
+
+| Medida | Valor |
+|---|---|
+| Filas | **1.971** |
+| `Cod_DW_Act_Econo_CIIU` | **1.971 distintos**, cero repetidos |
+| `Cod_Act_Econo_CIIU_Fte` | **916 distintos** → **843 códigos con más de una fila** |
+| de esos 843 | **602** repiten la misma descripción; **241** traen descripciones **DISTINTAS** |
+| longitud del `Fte` | **4 dígitos en las 1.971**, ninguno no numérico |
+| el prefijo `(*)` como desempate | **no sirve: 0 de 843** — solo 61 filas lo llevan |
+
+**POR QUÉ NO SE PUEDE CABLEAR HOY, Y NO ES UN DETALLE COSMÉTICO.** El join del
+legado va por `COD_DW_ACT_ECONO_CIIU` — el surrogate del DWH —, y **nosotros
+no lo tenemos**: nuestro insumo trae `cod_act_econo_ciiu_fte`
+(`sp_novedades_actividad_economica_edf.sql:149`, `:157`, `:168`), que viene de
+EDF. Unir por ahí **multiplicaría hasta x3** y, en los 241 grupos de descripción
+distinta, **el valor de `actividad_economica` dependeria de qué fila gane**.
+
+**Lo que falta es `VERSION_CODIFICACION_CIIU`**, y es exactamente la columna con
+la que el legado desempata:
+`ORDER BY CAST(VAEC.Cod_Act_Econo_CIIU_Fte AS INTEGER) DESC, VAEC.VERSION_CODIFICACION_CIIU DESC`
+(`Novedad.sql:3185`, `:3198`, `:3358`, `:3368`, `:3674`). El mismo código de
+fuente existe en **varias versiones de la codificación CIIU**, y sin la versión
+no hay criterio para elegir la vigente.
+
+**Y ADEMÁS ES LA COLUMNA QUE POBLARÍA `version`**, que hoy sale
+`CAST(NULL AS INTEGER)` por el mismo motivo
+(`sp_novedades_actividad_economica_edf.sql:151`).
+
+**LO QUE SE PIDE, EN UNA LÍNEA:** **el reexport de la misma vista con
+`VERSION_CODIFICACION_CIIU`**. Con ella, `NOV-AE-06` se cierra y las dos
+columnas se pueblan. Sin ella no se cablea: un desempate inventado por nosotros
+sería una divergencia disfrazada de criterio cumplido, que es lo mismo que se
+decidió no hacer con `F3-09` y `F3-10`.
+
+**La lección, y ya va dos veces en esta página: un catálogo entregado no está
+entregado hasta que su LLAVE es única contra la columna que de verdad tenemos.**
+Se mide con `COUNT(*)` contra `COUNT(DISTINCT llave)` sobre el propio archivo,
+antes de escribir una línea de DDL.
+
+---
+
 ## 2. Las cuatro columnas del contrato GEO que no se persisten
 
 El contrato `Salida_Georreferenciacion` entrega **32 columnas** y
