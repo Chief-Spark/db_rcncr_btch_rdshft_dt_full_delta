@@ -237,3 +237,48 @@ UNION ALL SELECT 'mat_info_contactabilidad',     COUNT(*) FROM bdm_datos.mat_inf
 UNION ALL SELECT 'mat_info_movilidad',           COUNT(*) FROM bdm_datos.mat_info_movilidad
 UNION ALL SELECT 'mat_info_punto_interes',       COUNT(*) FROM bdm_datos.mat_info_punto_interes
 ORDER BY 1;
+
+SELECT '5g. LA AGREGADA TRAS EL AJUSTE B3 -- filas contra llaves, SIN JOIN' AS bloque;
+
+-- EL CRITERIO DEL AJUSTE DEL 2026-12-13 (pgm SLCOPRBA-1450: latitud, longitud
+-- y zona en NULL para las filas de canal). Se corre DESPUES de
+--   TRUNCATE TABLE bdm_datos.mat_ubicacion_agregada;
+-- y de un FULL por el Framework: sin el truncate, el residuo del DELETE por
+-- severidad = 1 mezcla los DOS defectos y el numero no dice cual cerro.
+--
+-- SE MIDE CON COUNT(*) CONTRA COUNT(DISTINCT llave) EN LA MISMA TABLA, nunca
+-- con un JOIN contra etapa_final: el lado derecho no es unico por esa llave
+-- -- que es justo lo que se mide -- y el COUNT(*) sale inflado 21x. Ya se
+-- pago el 2026-12-13.
+--
+-- VERDE = filas igual a llaves en las CUATRO clases. DIR tiene que quedarse
+-- clavado en 83.672/83.672: el ajuste no toca su rama.
+SELECT ubicacion_clase,
+       COUNT(*)  AS filas,
+       COUNT(DISTINCT info_basica || '|' || tipo_identificacion
+                   || '|' || numero_identificacion
+                   || '|' || COALESCE(ubicacion_dato, '')
+                   || '|' || COALESCE(ubicacion_codigodane, '')
+                   || '|' || COALESCE(ubicacion_ciudad, '')
+                   || '|' || COALESCE(ubicacion_departamento, ''))  AS llaves
+  FROM bdm_datos.mat_ubicacion_agregada
+ GROUP BY 1
+ ORDER BY 1;
+
+-- Y las tres columnas que el ajuste pone en NULL: en los canales tienen que
+-- salir en CERO no nulas, y en DIR intactas.
+SELECT ubicacion_clase,
+       COUNT(*)                                    AS filas,
+       COUNT(ubicacion_latitud)                    AS con_latitud,
+       COUNT(ubicacion_longitud)                   AS con_longitud,
+       COUNT(ubicacion_zona)                       AS con_zona
+  FROM bdm_datos.mat_ubicacion_agregada
+ GROUP BY 1
+ ORDER BY 1;
+
+-- Y mat_info_ubicacion NO se puede mover: 254.515 filas, 254.515 ids, cero
+-- repetidos. Si cambia, el UNION ALL de B3 toco lo que no debia.
+SELECT COUNT(*)            AS filas,
+       COUNT(DISTINCT id)  AS ids,
+       COUNT(*) - COUNT(DISTINCT id) AS repetidos
+  FROM bdm_datos.mat_info_ubicacion;
