@@ -344,3 +344,73 @@ SELECT COUNT(*)                                                        AS no_der
   FROM bdm_datos.mat_info_ubicacion
  WHERE clase = 'TEL'
    AND NOT (dato ~ '^[0-9]+$' AND LEN(dato) = 10 AND LEFT(dato, 2) = '60');
+
+-- ============================================================
+-- 5h-4. EL MAPA departamento -> indicativo SE DERIVA DEL DATO (2026-12-13)
+--
+-- Medido con 5h-1 y 5h-3: la via 1 (el 60X dentro del numero) cubre solo
+-- 3.399 de 20.522 (16,6%); el 79,7% son numeros de 7 digitos, el formato
+-- anterior al cambio de 2022. De los 17.123 que la via 1 no resuelve,
+-- 16.858 (98,5%) SI traen departamento, con 26 departamentos distintos.
+--
+-- O SEA QUE EL PLAN B HACE EL 82% DEL TRABAJO, no el resto: lo contrario de
+-- lo que se recomendo primero, y queda corregido.
+--
+-- Y EL MAPA NO HAY QUE PEDIRSELO A LA CRC NI ESCRIBIRLO DE MEMORIA: los
+-- 3.399 derivables traen el indicativo DENTRO del numero Y el departamento
+-- en la misma fila. Agrupando por los dos, el mapa sale MEDIDO del dato de
+-- DEV. Un mapa escrito de memoria seria una divergencia disfrazada de
+-- columna poblada, como F3-09; este no lo es.
+--
+-- COMO SE LEE: si cada departamento apunta a UN solo indicativo, el mapa
+-- esta construido y es aplicable a los 16.858. Un departamento con DOS
+-- indicativos es ambiguo y se deja en NULL -- nunca se elige uno.
+-- Solo lectura.
+-- ============================================================
+
+-- 5h-4a. El mapa, derivado. 'indicativos_distintos' = 1 es la condicion.
+SELECT NULLIF(TRIM(departamento), '')                  AS departamento,
+       COUNT(DISTINCT LEFT(dato, 3))                   AS indicativos_distintos,
+       MIN(LEFT(dato, 3))                              AS indicativo_min,
+       MAX(LEFT(dato, 3))                              AS indicativo_max,
+       COUNT(*)                                        AS filas_que_lo_prueban
+  FROM bdm_datos.mat_info_ubicacion
+ WHERE clase = 'TEL'
+   AND dato ~ '^[0-9]+$'
+   AND LEN(dato) = 10
+   AND LEFT(dato, 2) = '60'
+   AND NULLIF(TRIM(departamento), '') IS NOT NULL
+ GROUP BY 1
+ ORDER BY 5 DESC;
+
+-- 5h-4b. La COBERTURA del mapa derivado sobre lo que hay que poblar: de los
+-- 26 departamentos de 5h-3, cuantos quedan cubiertos por 5h-4a y cuantos no.
+-- Lo que no quede cubierto se queda en NULL, no se inventa.
+WITH mapa AS (
+  SELECT NULLIF(TRIM(departamento), '') AS depto,
+         MIN(LEFT(dato, 3))             AS indicativo
+    FROM bdm_datos.mat_info_ubicacion
+   WHERE clase = 'TEL'
+     AND dato ~ '^[0-9]+$'
+     AND LEN(dato) = 10
+     AND LEFT(dato, 2) = '60'
+     AND NULLIF(TRIM(departamento), '') IS NOT NULL
+   GROUP BY 1
+  HAVING COUNT(DISTINCT LEFT(dato, 3)) = 1
+),
+pendientes AS (
+  SELECT NULLIF(TRIM(departamento), '') AS depto, COUNT(*) AS filas
+    FROM bdm_datos.mat_info_ubicacion
+   WHERE clase = 'TEL'
+     AND NOT (dato ~ '^[0-9]+$' AND LEN(dato) = 10 AND LEFT(dato, 2) = '60')
+     AND NULLIF(TRIM(departamento), '') IS NOT NULL
+   GROUP BY 1
+)
+SELECT CASE WHEN m.indicativo IS NOT NULL THEN 'CUBIERTO: ' || m.indicativo
+            ELSE 'SIN MAPA -> se queda en NULL' END    AS estado,
+       COUNT(*)                                        AS departamentos,
+       SUM(p.filas)                                    AS filas_que_cubre
+  FROM pendientes p
+  LEFT JOIN mapa m ON m.depto = p.depto
+ GROUP BY 1
+ ORDER BY 3 DESC;
