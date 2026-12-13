@@ -10,14 +10,18 @@ SELECT corrida_id, lote, modo, estado,
        watermark_anterior, watermark_nuevo, relaciones_entrada
   FROM bdm_datos.unif_control ORDER BY corrida_id DESC LIMIT 5;
 
--- 2. EL RANGO DEL DATO contra esa frontera. Si el maximo es menor o igual
+-- 2. EL RANGO DEL DATO contra esa frontera. La vista vive en bdm_tempo, no
+--    en bdm_datos (02_vistas_insumo_edf_views.sql:335), y lee
+--    stg_base_contacto, que el SP de la Fase 1 deja por lote: si da
+--    "does not exist", es que no hay base de ningun lote y hay que correr
+--    antes la cadena. Si el maximo es menor o igual
 --    al watermark, la rama por fecha entra VACIA y el DELTA solo recoge la
 --    rama nula: eso no es un defecto, es que el origen no se movio.
 SELECT MIN(fecha_relacion_persona_ubicaci) AS fecha_min,
        MAX(fecha_relacion_persona_ubicaci) AS fecha_max,
        COUNT(*)                            AS relaciones,
        SUM(CASE WHEN fecha_relacion_persona_ubicaci IS NULL THEN 1 ELSE 0 END) AS sin_fecha
-  FROM bdm_datos.v_xpm_relacion_persona_ubicacion;
+  FROM bdm_tempo.v_xpm_relacion_persona_ubicacion;
 
 -- 3. la salida de la Unificacion AHORA (el DELTA suma sobre esto)
 SELECT unifica_atributos AS regla, COUNT(*) FROM bdm_datos.unificacion_direccion
