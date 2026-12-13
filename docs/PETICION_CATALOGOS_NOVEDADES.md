@@ -125,7 +125,7 @@ resolverla:**
 
 | Petición | A quién | Qué se pide exactamente |
 |---|---|---|
-| **A — volcado de catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | `V_Hom_TipoUbic_Dir_Linea`, `V_Hom_Zona_Linea`, `V_Hom_Fuente_Linea`, `V_Tipo_Via` y `V_ACTIVIDAD_ECONO_CIIU`, en CSV con el mismo formato que los seis que sí llegaron |
+| **A — catálogos** | el mismo que entregó `novedades_mapeo_y_catalogos.zip` | **primero: confirmar que `V_Hom_TipoUbic_Dir_Linea`, `V_Hom_Zona_Linea`, `V_Hom_Fuente_Linea`, `V_Tipo_Via` y `V_ACTIVIDAD_ECONO_CIIU` EXISTEN, en qué base y con qué columnas** (ver §1c); solo entonces el volcado CSV con el formato de los seis que sí llegaron |
 | **B — datashare** | **EDF**, por la vía de `PETICION_RELACIONES_ENMASCARADAS_DATASHARE.md` | que `edf_views` publique **el código de teléfono, el de dirección electrónica y el de zona** por ubicación, y las relaciones `V_TELEFONO_FIJO` (con su `COD_AREA`) y `V_DIRECCION_ELECTRONICA` (con su `COD_DW_TIPO_CORREO`) |
 
 **La B es la que vale el 75% y es la que nadie había pedido.** Hasta que llegue,
@@ -140,6 +140,41 @@ espacio `SPEPRO`, página 345243921). Los demás aciertos son homónimos:
 Reconocer** (diagrama `588498940`, `SPEPRO`, 2026-11-23) solo declara jobs
 `CAT_*` para `TIPO_ATRIBUTO`, `ATRIBUTO`, `GEOGRAFIA` y `CARACTERISTICAS`:
 **evidencia parcial, no medición**, porque el cuerpo del diagrama llega truncado.
+
+---
+
+## 1c. NO TENEMOS NI UNA EVIDENCIA DE QUE ESOS NUEVE OBJETOS EXISTAN (2026-12-13)
+
+**Y eso cambia qué se pide: no un volcado, sino una CONFIRMACIÓN.** Lo único
+que sabemos de los nueve es que **una línea de `Novedad.sql` los nombra dentro
+de un `LEFT JOIN`**. Medido en las cuatro fuentes que tenemos, no estimado:
+
+| Fuente | Objetos hallados |
+|---|---|
+| los **21 CSV** de `docs/legado_teradata/reconocer/catalogos/` | **0 de 9** — sí está `V_Hom_Tip_Ident_Linea`, que es el que llegó el 2026-10-21 |
+| `docs/edf_views/catalogos_collibra_2026-10-21.csv` (308 filas) | **0 de 9** |
+| `docs/edf_views/svv_all_tables_2026-10-20.csv` (catálogo de DEV) | **0 de 9** |
+| `grep` de `CREATE VIEW` en **todo** `legado_teradata/` | **0**: ningún DDL de ninguno |
+
+**Y ni el esquema conocemos:** el legado los cualifica con `'||P_BDVISTA||'`,
+que es un **parámetro** del procedimiento (`Novedad.sql:7683`, `:7968`, `:8172`,
+`:8278-8279`), de modo que no podemos decir ni en qué base viven.
+
+**Las tres consecuencias, y la tercera es la que ahorra una vuelta:**
+
+1. **La petición A no puede redactarse como "danos el volcado"**, porque nadie
+   puede volcar lo que no se ha localizado. Se pide, en este orden: **existe?
+   en qué base? con qué columnas?** y solo entonces las filas.
+2. **Un nombre citado en un SP no prueba que el objeto exista.** Es la hermana
+   de la lección del inventario: *un inventario no es una medición*. Aquí ni
+   inventario hay — hay una cita.
+3. **Al menos uno de los nueve es código muerto en el AS-IS y por tanto puede no
+   existir sin que nada falle: `V_Hom_Fuente_Linea`.** Su `COALESCE` interno
+   nunca devuelve NULL (`Novedad.sql:8635`), así que Teradata nunca usa el
+   resultado de ese join. **Si una vista inexistente estuviera referenciada, el
+   SP fallaría al ejecutarse** — de modo que su ausencia del material es, con
+   más probabilidad, una entrega incompleta que un objeto que no existe. **Es
+   hipótesis, no dato**, y la cierra la respuesta a la pregunta 1.
 
 ---
 
