@@ -228,6 +228,24 @@ entregado hasta que su LLAVE es única contra la columna que de verdad tenemos.*
 Se mide con `COUNT(*)` contra `COUNT(DISTINCT llave)` sobre el propio archivo,
 antes de escribir una línea de DDL.
 
+### 1d-bis. LLEGÓ CON LA VERSIÓN (2026-12-14) Y TAMPOCO DEJA LA LLAVE ÚNICA: SE CABLEA CON DESEMPATE
+
+John Bueno reentregó la vista con `Version_Codificacion_CIIU` (1.012 filas en
+versión 4 y 959 en versión 3); el archivo de arriba ya es el nuevo. **Medido:**
+aun tomando la versión más alta, **843 de 916 códigos siguen con más de una
+fila** y **131** con descripción distinta. Son la misma actividad escrita dos
+veces (`FARMACEUTICOS` / `FARMACIUTICOS`, `PARTES DEL CALZADO` / `PARTES DE
+CALZADO`, cortes con `(**)`). La versión no basta porque el legado la usa como
+desempate **después** de unir por `COD_DW_ACT_ECONO_CIIU`, que no tenemos.
+
+**Decisión de Francisco (2026-12-14): se cablea igual, con una fila por código:
+versión más alta y, si empata, `Cod_DW` mayor.** Es determinista y la
+divergencia frente al legado es solo de texto. Hecho en strct
+`29_ddl_catalogo_actividad_econo_ciiu.sql` (SLCOPRBA-1449) y en
+`sp_novedades_actividad_economica_edf.sql` (SLCOPRBA-1450). `NOV-AE-06` deja
+de estar bloqueado. Queda medir en DEV qué porcentaje de los CIIU de EDF
+encuentra descripción (el SP rellena a cuatro dígitos si EDF manda menos).
+
 ---
 
 ## 1e. `zona` NO NECESITA CATÁLOGO: SE CALCULA DEL DANE (2026-12-13)
@@ -400,6 +418,14 @@ geográfico a medias no da error, da *joins* que no casan, en silencio.
 
 **Lo que pedimos:** el reexport completo de los dos.
 
+**ENTREGADOS COMPLETOS EL 2026-12-14** (John Bueno): `V_Geografia` 8.017 filas
+y `V_Cod_Entrega_Dato` 46.787, las dos con llave única. Reemplazan a los
+truncados en `docs/legado_teradata/reconocer/catalogos/`. **No se cargan en
+Redshift**: ningún SP portado los lee. Y el `Indicativo_Telefonico` de
+`V_Geografia` es de UN dígito (formato anterior a 2022) y es el de la ciudad,
+no el del teléfono: no sirve para `INDICATIVO`, por la misma razón que se
+descartó el plan B del indicativo.
+
 **Impacto hoy:** bajo para Ubicación, porque `CODIGO_DANE`, `CIUDAD` y
 `DEPARTAMENTO` los resolvemos por el datashare. Alto para los dominios que
 falten por portar, y para el `INDICATIVO`, que en `V_Geografia` viene como
@@ -415,8 +441,8 @@ falten por portar, y para el `INDICATIVO`, que en `V_Geografia` viene como
 | 1 | `Salida_Geo.pdf` (contrato de 32 columnas con su orden) | `BARRIO`, `ESTRATO`, `LOCALIDAD`, `CODIGO_POSTAL` — y de paso `ZONA` y `tipo_via`, que también viajan en ese contrato |
 | 2 | `V_Hom_TipoUbic_Dir_Linea` — **petición A de §1b** | `TIPO`. **`ZONA` ya no se pide** (§1e: se calcula del DANE) y **`V_Tipo_Via` tampoco** (§1f: su columna no llega a ninguna MAT) |
 | 3 | **petición B de §1b, a EDF**: el indicativo del teléfono fijo y el tipo de correo, por ubicación. ~~`V_ZONA_UBICACION`~~ salió el 2026-12-13 | `INDICATIVO` y `TIPO_CUENTA` |
-| 4 | Reexport completo de `V_Geografia` y `V_Cod_Entrega_Dato` | los dominios que faltan por portar |
-| 5 | **`V_ACTIVIDAD_ECONO_CIIU`** (ver §6) | `ACTIVIDAD_ECONOMICA` y `VERSION` de `MAT_INFO_ACTIVIDAD_ECONOMICA` |
+| ~~4~~ | ~~Reexport completo de `V_Geografia` y `V_Cod_Entrega_Dato`~~ **ENTREGADOS el 2026-12-14** | los dominios que faltan por portar |
+| ~~5~~ | ~~`V_ACTIVIDAD_ECONO_CIIU`~~ **ENTREGADO con versión el 2026-12-14 y cableado** (§1d-bis) | `ACTIVIDAD_ECONOMICA` y `VERSION` de `MAT_INFO_ACTIVIDAD_ECONOMICA` |
 
 ---
 
